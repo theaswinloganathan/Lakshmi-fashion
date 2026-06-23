@@ -49,8 +49,14 @@ export default function HomePage() {
             transition={{ duration: 1.2, ease: "easeInOut" }}
             alt="Premium Fashion Banner" 
             className="absolute inset-0 w-full h-full object-cover object-top md:object-[center_20%] z-0"
+            loading={currentSlide === 0 ? "eager" : "lazy"}
+            fetchPriority={currentSlide === 0 ? "high" : "auto"}
           />
         </AnimatePresence>
+        {/* Preload next slides in background */}
+        {heroSlides.slice(1).map(src => (
+          <link key={src} rel="prefetch" href={src} as="image" />
+        ))}
         
         {/* Dark Overlay for better text visibility */}
         <div className="absolute inset-0 bg-black/40 z-0" />

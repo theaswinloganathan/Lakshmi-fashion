@@ -1,26 +1,42 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, lazy, Suspense } from 'react'
 import { Routes, Route } from 'react-router-dom'
 import MainLayout from './layouts/MainLayout'
 import ScrollToTop from './components/ScrollToTop'
-import HomePage from './pages/HomePage'
-import ShopPage from './pages/ShopPage'
-import ProductDetailsPage from './pages/ProductDetailsPage'
-import CartPage from './pages/CartPage'
-import WishlistPage from './pages/WishlistPage'
-import LoginPage from './pages/LoginPage'
-import SignupPage from './pages/SignupPage'
-import CheckoutPage from './pages/CheckoutPage'
-import OrderConfirmationPage from './pages/OrderConfirmationPage'
-import Profile from './pages/Profile'
-import Orders from './pages/Orders'
-import EditProfile from './pages/EditProfile'
-import ChangePassword from './pages/ChangePassword'
-import Address from './pages/Address'
-import Notifications from './pages/Notifications'
-import AdminDashboard from './pages/AdminDashboard'
-import { ContactPage, FAQPage, ShippingPage, SizeGuidePage, PrivacyPage, TermsPage } from './pages/SupportPages'
 import { supabase } from './lib/supabase'
 import { useStore } from './store/useStore'
+
+// Lazy-load all pages for code splitting
+const HomePage = lazy(() => import('./pages/HomePage'))
+const ShopPage = lazy(() => import('./pages/ShopPage'))
+const ProductDetailsPage = lazy(() => import('./pages/ProductDetailsPage'))
+const CartPage = lazy(() => import('./pages/CartPage'))
+const WishlistPage = lazy(() => import('./pages/WishlistPage'))
+const LoginPage = lazy(() => import('./pages/LoginPage'))
+const SignupPage = lazy(() => import('./pages/SignupPage'))
+const CheckoutPage = lazy(() => import('./pages/CheckoutPage'))
+const OrderConfirmationPage = lazy(() => import('./pages/OrderConfirmationPage'))
+const Profile = lazy(() => import('./pages/Profile'))
+const Orders = lazy(() => import('./pages/Orders'))
+const EditProfile = lazy(() => import('./pages/EditProfile'))
+const ChangePassword = lazy(() => import('./pages/ChangePassword'))
+const Address = lazy(() => import('./pages/Address'))
+const Notifications = lazy(() => import('./pages/Notifications'))
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'))
+const ContactPage = lazy(() => import('./pages/SupportPages').then(m => ({ default: m.ContactPage })))
+const FAQPage = lazy(() => import('./pages/SupportPages').then(m => ({ default: m.FAQPage })))
+const ShippingPage = lazy(() => import('./pages/SupportPages').then(m => ({ default: m.ShippingPage })))
+const SizeGuidePage = lazy(() => import('./pages/SupportPages').then(m => ({ default: m.SizeGuidePage })))
+const PrivacyPage = lazy(() => import('./pages/SupportPages').then(m => ({ default: m.PrivacyPage })))
+const TermsPage = lazy(() => import('./pages/SupportPages').then(m => ({ default: m.TermsPage })))
+
+const PageLoader = () => (
+  <div className="min-h-screen flex items-center justify-center bg-brand-50">
+    <div className="flex flex-col items-center gap-4">
+      <div className="w-10 h-10 border-4 border-brand-950 border-t-transparent rounded-full animate-spin" />
+      <p className="text-brand-950 font-serif font-medium tracking-widest animate-pulse uppercase text-xs">Loading…</p>
+    </div>
+  </div>
+)
 
 function App() {
   const setUser = useStore(state => state.setUser)
@@ -54,7 +70,7 @@ function App() {
   }
 
   return (
-    <>
+    <Suspense fallback={<PageLoader />}>
       <ScrollToTop />
       <Routes>
         <Route path="/" element={<MainLayout />}>
@@ -83,7 +99,7 @@ function App() {
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/admin/*" element={<AdminDashboard />} />
       </Routes>
-    </>
+    </Suspense>
   )
 }
 
