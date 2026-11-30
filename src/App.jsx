@@ -44,14 +44,21 @@ function App() {
 
   useEffect(() => {
     // Initial session check
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null)
-      setInitialized(true)
-    })
+    supabase.auth.getSession()
+      .then(({ data: { session } }) => {
+        setUser(session?.user ?? null)
+      })
+      .catch((err) => {
+        console.error('Failed to restore session:', err)
+        setUser(null)
+      })
+      .finally(() => {
+        setInitialized(true)
+      })
 
-    // Listen for changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null)
+    // Listen for auth changes (sign in, sign out, token refresh, email verification)
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      setUser(session?.user ?? null, event)
       setInitialized(true)
     })
 

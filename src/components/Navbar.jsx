@@ -45,20 +45,6 @@ export default function Navbar() {
   const cartCount = cartItems.reduce((acc, item) => acc + item.quantity, 0)
 
   useEffect(() => {
-    // Initial session check
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null)
-    })
-
-    // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null)
-    })
-
-    return () => subscription.unsubscribe()
-  }, [setUser])
-
-  useEffect(() => {
     let ticking = false;
     const handleScroll = () => {
       if (!ticking) {
@@ -292,10 +278,13 @@ export default function Navbar() {
                         <div className="border-t border-brand-50 mt-1 pt-1">
                           <button
                             onClick={async () => {
-                              await supabase.auth.signOut();
-                              setUser(null);
-                              navigate('/');
-                              setIsAccountMenuOpen(false);
+                              try {
+                                await supabase.auth.signOut();
+                              } finally {
+                                setUser(null, 'SIGNED_OUT');
+                                setIsAccountMenuOpen(false);
+                                navigate('/');
+                              }
                             }}
                             className="w-full text-left px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 font-semibold"
                           >
@@ -409,10 +398,13 @@ export default function Navbar() {
                     <Link to="/wishlist" className="flex items-center justify-between p-3 rounded-xl hover:bg-brand-50 transition-colors font-medium" onClick={() => setIsMobileMenuOpen(false)}>Wishlist</Link>
                     <button
                       onClick={async () => {
-                        await supabase.auth.signOut();
-                        setUser(null);
-                        navigate('/');
-                        setIsMobileMenuOpen(false);
+                        try {
+                          await supabase.auth.signOut();
+                        } finally {
+                          setUser(null, 'SIGNED_OUT');
+                          setIsMobileMenuOpen(false);
+                          navigate('/');
+                        }
                       }}
                       className="w-full text-left p-3 text-red-600 font-bold hover:bg-red-50 rounded-xl transition-colors mt-4"
                     >

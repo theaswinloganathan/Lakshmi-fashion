@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { supabase } from '../lib/supabase'
+import { supabase, isSupabaseConfigured } from '../lib/supabase'
 import { useStore } from '../store/useStore'
 import { Loader2, Eye, EyeOff, CheckCircle2, AlertCircle, Mail, Globe, MessageSquare } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -90,30 +90,57 @@ export default function SignupPage() {
     e.preventDefault()
     if (!validateForm()) return
 
+    if (!isSupabaseConfigured) {
+      setServerError('Authentication service is not configured. Please check your Supabase environment variables.')
+      return
+    }
+
     setIsLoading(true)
     setServerError('')
 
+    const cleanEmail = formData.email.trim().toLowerCase()
+    const cleanName = formData.fullName.trim()
+    const cleanPhone = formData.phone.trim()
+
     try {
       const { data, error } = await supabase.auth.signUp({
-        email: formData.email,
+        email: cleanEmail,
         password: formData.password,
         options: {
           data: {
-            full_name: formData.fullName,
-            phone: formData.phone
-          }
+            full_name: cleanName,
+            phone: cleanPhone
+          },
+          emailRedirectTo: `${window.location.origin}/login`
         }
       })
 
       if (error) throw error
-      
+
+      // When email confirmation is enabled, Supabase returns an empty identities array for duplicate emails
+      if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        setServerError('An account with this email already exists. Please sign in instead.')
+        return
+      }
+
       setSuccess(true)
       if (data.user && data.session) {
         setUser(data.user)
         setTimeout(() => navigate('/'), 2000)
       }
     } catch (err) {
-      setServerError(err.message)
+      const msg = (err?.message || '').toLowerCase()
+      if (msg.includes('failed to fetch') || msg.includes('networkerror')) {
+        setServerError('Unable to reach the authentication server. Please check your internet connection and try again.')
+      } else if (msg.includes('already registered') || msg.includes('user_already_exists') || msg.includes('already exists')) {
+        setServerError('An account with this email already exists. Please sign in instead.')
+      } else if (msg.includes('rate limit') || err?.status === 429) {
+        setServerError('Too many registration attempts. Please wait a minute and try again.')
+      } else if (msg.includes('invalid api key')) {
+        setServerError('Authentication configuration error (invalid API key). Please contact support.')
+      } else {
+        setServerError(err?.message || 'Registration failed. Please try again.')
+      }
     } finally {
       setIsLoading(false)
     }

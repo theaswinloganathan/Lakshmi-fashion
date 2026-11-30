@@ -234,18 +234,21 @@ export const useStore = create((set, get) => ({
     }
   },
 
-  setUser: (user) => {
+  setUser: (user, event) => {
     set({ user })
-    localStorage.setItem('lakshmi-fashion-user', JSON.stringify(user))
     if (user) {
+      localStorage.setItem('lakshmi-fashion-user', JSON.stringify(user))
       useCartStore.getState().fetchCart(user.id)
       get().fetchWishlist(user.id)
       get().fetchOrders(user.id)
     } else {
-      useCartStore.getState().clearCart()
-      set({ wishlist: [], orders: [] })
-      localStorage.removeItem('lakshmi-fashion-wishlist')
-      localStorage.removeItem('lakshmi-fashion-orders')
+      localStorage.removeItem('lakshmi-fashion-user')
+      if (event === 'SIGNED_OUT') {
+        useCartStore.getState().clearCart()
+        set({ wishlist: [], orders: [] })
+        localStorage.removeItem('lakshmi-fashion-wishlist')
+        localStorage.removeItem('lakshmi-fashion-orders')
+      }
     }
   },
 
