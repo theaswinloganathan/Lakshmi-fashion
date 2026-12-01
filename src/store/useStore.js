@@ -114,6 +114,19 @@ export const useCartStore = create((set, get) => ({
   get subtotal() { return get().items.reduce((acc, item) => acc + (item.product.discount_price || item.product.price) * item.quantity, 0) }
 }))
 
+async function resolveCustomerId(userId) {
+  const { data, error } = await supabase
+    .from('customers')
+    .select('id')
+    .eq('auth_user_id', userId)
+    .maybeSingle()
+
+  if (error) {
+    return { customerId: null, error }
+  }
+  return { customerId: data?.id ?? null, error: null }
+}
+
 export const useStore = create((set, get) => ({
   wishlist: getLocalStorage('lakshmi-fashion-wishlist', []),
   orders: getLocalStorage('lakshmi-fashion-orders', []),
@@ -160,15 +173,41 @@ export const useStore = create((set, get) => ({
     
     // Save to Supabase
     try {
+      let { customerId, error: customerError } = await resolveCustomerId(user.id)
+      if (customerError) {
+        console.error('Failed to resolve customer record:', customerError)
+        return { success: false, error: customerError.message }
+      }
+
+      if (!customerId) {
+        const customerName = orderData.customer_details
+          ? `${orderData.customer_details.firstName || ''} ${orderData.customer_details.lastName || ''}`.trim()
+          : (user.user_metadata?.full_name || user.email || 'Customer')
+        const { data: newCustomer, error: createCustomerError } = await supabase
+          .from('customers')
+          .insert({
+            auth_user_id: user.id,
+            email: orderData.customer_details?.email || user.email || null,
+            name: customerName || 'Customer',
+            phone: orderData.customer_details?.phone || null,
+          })
+          .select('id')
+          .single()
+
+        if (createCustomerError) {
+          console.error('Failed to create customer record:', createCustomerError)
+          return { success: false, error: createCustomerError.message }
+        }
+        customerId = newCustomer.id
+      }
+
       const { data, error } = await supabase.from('orders').insert({
-        user_id: user.id,
-        payment_id: newOrder.id, // Using payment_id as found in probe
-        total_amount: newOrder.total, // Using total_amount as found in probe
-        status: newOrder.status, // Using status as found in probe
+        customer_id: customerId,
+        payment_id: newOrder.id,
+        total_amount: newOrder.total,
+        status: newOrder.status,
         items: newOrder.items,
-        shipping_address: newOrder.address, // Using shipping_address as found in probe
-        payment_method: newOrder.payment_method,
-        // Omitted payment_status and tracking_steps as they don't exist in the current DB schema
+        shipping_address: newOrder.address,
       }).select()
 
       if (error) {
@@ -196,12 +235,24 @@ export const useStore = create((set, get) => ({
       return;
     }
     set({ isLoadingOrders: true, orderError: null })
-    console.log('Fetching orders for user:', userId);
     try {
+      const { customerId, error: customerError } = await resolveCustomerId(userId)
+      if (customerError) {
+        console.error('Supabase customer lookup error:', customerError);
+        set({ orderError: customerError.message })
+        return;
+      }
+
+      if (!customerId) {
+        set({ orders: [], orderError: null })
+        localStorage.setItem('lakshmi-fashion-orders', JSON.stringify([]))
+        return;
+      }
+
       const { data, error } = await supabase
         .from('orders')
         .select('*')
-        .eq('user_id', userId)
+        .eq('customer_id', customerId)
         .order('created_at', { ascending: false })
       
       if (error) {
@@ -210,18 +261,20 @@ export const useStore = create((set, get) => ({
         return;
       }
 
-      console.log('Orders data received:', data);
-      
       if (data) {
         const dbOrders = data.map(o => ({
-          id: o.payment_id || o.order_id || o.id,
+          id: o.payment_id || o.id,
           date: new Date(o.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
-          total: o.total_amount || o.total,
-          status: o.status || o.order_status,
-          items: o.items,
-          address: o.shipping_address || o.address,
-          payment_method: o.payment_method,
-          trackingSteps: o.tracking_steps || [o.status || o.order_status]
+          total: o.total_amount,
+          status: o.status,
+          items: Array.isArray(o.items) ? o.items : [],
+          address: typeof o.shipping_address === 'string'
+            ? o.shipping_address
+            : o.shipping_address
+              ? Object.values(o.shipping_address).filter(Boolean).join(', ')
+              : '',
+          payment_method: o.payment_method || 'Online',
+          trackingSteps: [o.status || 'Processing']
         }))
         set({ orders: dbOrders, orderError: null })
         localStorage.setItem('lakshmi-fashion-orders', JSON.stringify(dbOrders))
